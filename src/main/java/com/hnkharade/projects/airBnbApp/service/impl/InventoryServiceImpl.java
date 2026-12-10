@@ -1,10 +1,10 @@
 package com.hnkharade.projects.airBnbApp.service.impl;
 
-import com.hnkharade.projects.airBnbApp.dto.HotelDto;
+import com.hnkharade.projects.airBnbApp.dto.HotelPriceDto;
 import com.hnkharade.projects.airBnbApp.dto.HotelSearchRequest;
-import com.hnkharade.projects.airBnbApp.entity.Hotel;
 import com.hnkharade.projects.airBnbApp.entity.Inventory;
 import com.hnkharade.projects.airBnbApp.entity.Room;
+import com.hnkharade.projects.airBnbApp.repository.HotelMinPriceRepository;
 import com.hnkharade.projects.airBnbApp.repository.InventoryRepository;
 import com.hnkharade.projects.airBnbApp.service.InventoryService;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 @RequiredArgsConstructor
 public class InventoryServiceImpl implements InventoryService {
 
+    private final HotelMinPriceRepository hotelMinPriceRepository;
     private final InventoryRepository inventoryRepository;
     private final ModelMapper modelMapper;
 
@@ -32,7 +33,7 @@ public class InventoryServiceImpl implements InventoryService {
         LocalDate today = LocalDate.now();
         LocalDate endDate = today.plusYears(1);
 
-        for(; !today.isAfter(endDate); today = today.plusDays(1)) {
+        for (; !today.isAfter(endDate); today = today.plusDays(1)) {
             Inventory inventory = Inventory.builder()
                     .hotel(room.getHotel())
                     .room(room)
@@ -56,13 +57,13 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public Page<HotelDto> searchHotels(HotelSearchRequest hotelSearchRequest) {
-        log.info("Seraching hotels for {} city, from {} to {}", hotelSearchRequest.getCity(), hotelSearchRequest.getStartDate(), hotelSearchRequest.getEndDate());
+    public Page<HotelPriceDto> searchHotels(HotelSearchRequest hotelSearchRequest) {
+        log.info("Searching hotels for {} city, from {} to {}", hotelSearchRequest.getCity(), hotelSearchRequest.getStartDate(), hotelSearchRequest.getEndDate());
         Pageable pageable = PageRequest.of(hotelSearchRequest.getPage(), hotelSearchRequest.getSize());
         long dateCount = ChronoUnit.DAYS.between(hotelSearchRequest.getStartDate(), hotelSearchRequest.getEndDate()) + 1;
 
-        Page<Hotel> hotelPage = inventoryRepository.findHotelsWithAvailableInventory(hotelSearchRequest.getCity(), hotelSearchRequest.getStartDate(), hotelSearchRequest.getEndDate(), hotelSearchRequest.getRoomsCount(), dateCount,pageable);
+        Page<HotelPriceDto> hotelPage = hotelMinPriceRepository.findHotelsWithAvailableInventory(hotelSearchRequest.getCity(), hotelSearchRequest.getStartDate(), hotelSearchRequest.getEndDate(), hotelSearchRequest.getRoomsCount(), dateCount, pageable);
 
-        return hotelPage.map(element -> modelMapper.map(element, HotelDto.class));
+        return hotelPage;
     }
 }
