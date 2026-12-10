@@ -1,8 +1,7 @@
 package com.hnkharade.projects.airBnbApp.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -13,11 +12,14 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Table(
         uniqueConstraints = @UniqueConstraint(
-            name = "unique_hotel_room_date",
-            columnNames = {"hotel_id", "room_id", "date"}
-))
+                name = "unique_hotel_room_date",
+                columnNames = {"hotel_id", "room_id", "date"}
+        ))
 public class Inventory {
 
     @Id
@@ -35,8 +37,13 @@ public class Inventory {
     @Column(nullable = false)
     private LocalDate date;
 
+    @Builder.Default
     @Column(nullable = false, columnDefinition = "INTEGER DEFAULT 0")
-    private Integer bookedCount;
+    private Integer bookedCount = 0;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "INTEGER DEFAULT 0")
+    private Integer reservedCount = 0;
 
     @Column(nullable = false)
     private Integer totalCount;
@@ -55,7 +62,7 @@ public class Inventory {
 
     @CreationTimestamp
     @Column(updatable = false)
-    private LocalDateTime cratedAt;
+    private LocalDateTime createdAt;
 
     @UpdateTimestamp
     private LocalDateTime updatedTime;
