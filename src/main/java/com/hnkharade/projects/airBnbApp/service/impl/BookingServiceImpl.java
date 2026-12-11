@@ -6,11 +6,14 @@ import com.hnkharade.projects.airBnbApp.dto.GuestDto;
 import com.hnkharade.projects.airBnbApp.entity.*;
 import com.hnkharade.projects.airBnbApp.entity.enums.BookingStatus;
 import com.hnkharade.projects.airBnbApp.exception.ResourceNotFoundException;
+import com.hnkharade.projects.airBnbApp.exception.UnAuthorizedException;
 import com.hnkharade.projects.airBnbApp.repository.*;
+import com.hnkharade.projects.airBnbApp.security.JWTService;
 import com.hnkharade.projects.airBnbApp.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +27,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
 
+    private final JWTService jwtService;
     private final ModelMapper modelMapper;
+    private final UserRepository userRepository;
     private final RoomRepository roomRepository;
     private final HotelRepository hotelRepository;
-    private final UserRepository userRepository;
     private final GuestRepository guestRepository;
     private final BookingRepository bookingRepository;
     private final InventoryRepository inventoryRepository;
@@ -79,6 +83,12 @@ public class BookingServiceImpl implements BookingService {
 
         Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Booking not found with ID: " + bookingId));
 
+        User user = getCurrentUser();
+
+        if (!booking.getUser().equals(user)) {
+            throw new UnAuthorizedException("Booking does not belong to this user with ID: " + user.getId());
+        }
+
         if (hasBookingExpired(booking)) {
             throw new IllegalStateException("Booking has expired");
         }
@@ -105,6 +115,6 @@ public class BookingServiceImpl implements BookingService {
     }
 
     public User getCurrentUser() {
-        return userRepository.findById(1L).orElseThrow(() -> new ResourceNotFoundException("User not found with ID: 1"));
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }

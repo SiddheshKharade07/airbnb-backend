@@ -5,14 +5,18 @@ import com.hnkharade.projects.airBnbApp.dto.HotelInfoDto;
 import com.hnkharade.projects.airBnbApp.dto.RoomDto;
 import com.hnkharade.projects.airBnbApp.entity.Hotel;
 import com.hnkharade.projects.airBnbApp.entity.Room;
+import com.hnkharade.projects.airBnbApp.entity.User;
 import com.hnkharade.projects.airBnbApp.exception.ResourceNotFoundException;
+import com.hnkharade.projects.airBnbApp.exception.UnAuthorizedException;
 import com.hnkharade.projects.airBnbApp.repository.HotelRepository;
 import com.hnkharade.projects.airBnbApp.repository.RoomRepository;
+import com.hnkharade.projects.airBnbApp.security.JWTService;
 import com.hnkharade.projects.airBnbApp.service.HotelService;
 import com.hnkharade.projects.airBnbApp.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,16 +27,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class HotelServiceImpl implements HotelService {
 
-    private final InventoryService inventoryService;
-    private final HotelRepository hotelRepository;
-    private final RoomRepository roomRepository;
+    private final JWTService jwtService;
     private final ModelMapper modelMapper;
+    private final RoomRepository roomRepository;
+    private final HotelRepository hotelRepository;
+    private final InventoryService inventoryService;
 
     @Override
     public HotelDto createNewHotel(HotelDto hotelDto) {
         log.info("Creating a new hotel with name: {}", hotelDto.getName());
+        User user = getCurrentUser();
+
         Hotel hotel = modelMapper.map(hotelDto, Hotel.class);
         hotel.setActive(false);
+        hotel.setOwner(user);
         hotel = hotelRepository.save(hotel);
 
         log.info("Created new hotel with id: {}", hotel.getId());
@@ -42,14 +50,24 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public HotelDto getHotelById(Long hotelId) {
         log.info("Getting the hotel with id: {}", hotelId);
+        User user = getCurrentUser();
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("Hotel does not belongs to this user with ID: " + user.getId());
+        }
         return modelMapper.map(hotel, HotelDto.class);
     }
 
     @Override
     public HotelDto updateHotelById(Long hotelId, HotelDto hotelDto) {
         log.info("Updating the hotel with id: {}", hotelId);
+        User user = getCurrentUser();
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+        }
         modelMapper.map(hotelDto, hotel);
         hotel.setId(hotelId);
         hotel = hotelRepository.save(hotel);
@@ -59,7 +77,14 @@ public class HotelServiceImpl implements HotelService {
     @Override
     @Transactional
     public void deleteHotelById(Long hotelId) {
+        log.info("Deleting hotel with ID: {}" + hotelId);
+        User user = getCurrentUser();
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+        }
+
         hotel.getRooms()
                 .forEach(room -> {
                     inventoryService.deleteAllInventories(room);
@@ -72,10 +97,15 @@ public class HotelServiceImpl implements HotelService {
     @Transactional
     public void activateHotel(Long hotelId) {
         log.info("Activating the hotel with ID: {}", hotelId);
+        User user = getCurrentUser();
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+        }
         hotel.setActive(true);
 
-        for(Room room: hotel.getRooms()) {
+        for (Room room : hotel.getRooms()) {
             inventoryService.initializeInventoryForAYear(room);
         }
         hotelRepository.save(hotel);
@@ -90,5 +120,9 @@ public class HotelServiceImpl implements HotelService {
                 .toList();
 
         return new HotelInfoDto(modelMapper.map(hotel, HotelDto.class), rooms);
+    }
+
+    private User getCurrentUser() {
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }

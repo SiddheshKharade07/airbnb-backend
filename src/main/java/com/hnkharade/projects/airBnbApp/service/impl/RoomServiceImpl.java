@@ -3,14 +3,18 @@ package com.hnkharade.projects.airBnbApp.service.impl;
 import com.hnkharade.projects.airBnbApp.dto.RoomDto;
 import com.hnkharade.projects.airBnbApp.entity.Hotel;
 import com.hnkharade.projects.airBnbApp.entity.Room;
+import com.hnkharade.projects.airBnbApp.entity.User;
 import com.hnkharade.projects.airBnbApp.exception.ResourceNotFoundException;
+import com.hnkharade.projects.airBnbApp.exception.UnAuthorizedException;
 import com.hnkharade.projects.airBnbApp.repository.HotelRepository;
 import com.hnkharade.projects.airBnbApp.repository.RoomRepository;
+import com.hnkharade.projects.airBnbApp.security.JWTService;
 import com.hnkharade.projects.airBnbApp.service.InventoryService;
 import com.hnkharade.projects.airBnbApp.service.RoomService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +25,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RoomServiceImpl implements RoomService {
 
+    private final JWTService jwtService;
     private final InventoryService inventoryService;
     private final HotelRepository hotelRepository;
     private final RoomRepository roomRepository;
@@ -29,12 +34,18 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public RoomDto createNewRoom(Long hotelId, RoomDto roomDto) {
         log.info("Creating a new room in hotel with ID: {}", hotelId);
-        Room room = modelMapper.map(roomDto, Room.class);
+        User user = getCurrentUser();
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("This user does not own this hotel with hotelID: " + hotelId);
+        }
+
+        Room room = modelMapper.map(roomDto, Room.class);
         room.setHotel(hotel);
         room = roomRepository.save(room);
 
-        if(hotel.getActive()) {
+        if (hotel.getActive()) {
             inventoryService.initializeInventoryForAYear(room);
         }
         return modelMapper.map(room, RoomDto.class);
@@ -62,8 +73,18 @@ public class RoomServiceImpl implements RoomService {
     @Transactional
     public void deleteRoomById(Long roomId) {
         log.info("Deleting the room with ID: {}", roomId);
+        User user = getCurrentUser();
         Room room = roomRepository.findById(roomId).orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: " + roomId));
+
+        if (!room.getHotel().getOwner().equals(user)) {
+            throw new UnAuthorizedException("This user does not own this hotel with hotelID: " + room.getHotel().getId());
+        }
+
         inventoryService.deleteAllInventories(room);
         roomRepository.deleteById(roomId);
+    }
+
+    private User getCurrentUser() {
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }
