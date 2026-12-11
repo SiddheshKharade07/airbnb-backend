@@ -1,6 +1,5 @@
 package com.hnkharade.projects.airBnbApp.service;
 
-import com.hnkharade.projects.airBnbApp.dto.HotelDto;
 import com.hnkharade.projects.airBnbApp.dto.HotelPriceDto;
 import com.hnkharade.projects.airBnbApp.dto.HotelSearchRequest;
 import com.hnkharade.projects.airBnbApp.entity.Room;
