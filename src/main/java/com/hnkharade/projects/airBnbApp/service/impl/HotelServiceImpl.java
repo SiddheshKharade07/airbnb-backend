@@ -16,11 +16,12 @@ import com.hnkharade.projects.airBnbApp.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+
+import static com.hnkharade.projects.airBnbApp.util.AppUtils.getCurrentUser;
 
 @Slf4j
 @Service
@@ -54,7 +55,7 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
 
         if (!hotel.getOwner().equals(user)) {
-            throw new UnAuthorizedException("Hotel does not belongs to this user with ID: " + user.getId());
+            throw new UnAuthorizedException("Hotel does not belongs to this getCurrentUser with ID: " + user.getId());
         }
         return modelMapper.map(hotel, HotelDto.class);
     }
@@ -66,7 +67,7 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
 
         if (!hotel.getOwner().equals(user)) {
-            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+            throw new UnAuthorizedException("Hotel does not belong to this getCurrentUser with ID: " + user.getId());
         }
         modelMapper.map(hotelDto, hotel);
         hotel.setId(hotelId);
@@ -82,7 +83,7 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
 
         if (!hotel.getOwner().equals(user)) {
-            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+            throw new UnAuthorizedException("Hotel does not belong to this getCurrentUser with ID: " + user.getId());
         }
 
         hotel.getRooms()
@@ -101,7 +102,7 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
 
         if (!hotel.getOwner().equals(user)) {
-            throw new UnAuthorizedException("Hotel does not belong to this user with ID: " + user.getId());
+            throw new UnAuthorizedException("Hotel does not belong to this getCurrentUser with ID: " + user.getId());
         }
         hotel.setActive(true);
 
@@ -122,7 +123,14 @@ public class HotelServiceImpl implements HotelService {
         return new HotelInfoDto(modelMapper.map(hotel, HotelDto.class), rooms);
     }
 
-    private User getCurrentUser() {
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    @Override
+    public List<HotelDto> getAllHotels() {
+        User user = getCurrentUser();
+        log.info("Getting all hotels for the admin user with ID: {}", user.getId());
+
+        List<Hotel> hotels = hotelRepository.findByOwner(user);
+        return hotels.stream()
+                .map(hotel -> modelMapper.map(hotel, HotelDto.class))
+                .toList();
     }
 }

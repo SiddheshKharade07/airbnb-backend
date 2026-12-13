@@ -1,6 +1,8 @@
 package com.hnkharade.projects.airBnbApp.controller;
 
+import com.hnkharade.projects.airBnbApp.dto.BookingDto;
 import com.hnkharade.projects.airBnbApp.dto.HotelDto;
+import com.hnkharade.projects.airBnbApp.service.BookingService;
 import com.hnkharade.projects.airBnbApp.service.HotelService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @Slf4j
 @RestController
 @RequiredArgsConstructor
@@ -16,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 public class HotelController {
 
     private final HotelService hotelService;
+    private final BookingService bookingService;
 
     @PostMapping
     public ResponseEntity<HotelDto> createNewHotel(@RequestBody @Valid HotelDto hotelDto) {
@@ -49,5 +54,17 @@ public class HotelController {
     public ResponseEntity<Void> activateHotel(@PathVariable Long hotelId) {
         hotelService.activateHotel(hotelId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping
+    public ResponseEntity<List<HotelDto>> getAllHotels() {
+        List<HotelDto> hotels = hotelService.getAllHotels();
+        return ResponseEntity.ok(hotels);
+    }
+
+    @GetMapping("/{hotelId}/bookings")
+    public ResponseEntity<List<BookingDto>> getAllBookingsByHotelId(@PathVariable Long hotelId) {
+        List<BookingDto> bookings = bookingService.getAllBookingsByHotelId(hotelId);
+        return ResponseEntity.ok(bookings);
     }
 }

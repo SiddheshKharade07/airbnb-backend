@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static com.hnkharade.projects.airBnbApp.util.AppUtils.getCurrentUser;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -38,7 +40,7 @@ public class RoomServiceImpl implements RoomService {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
 
         if (!hotel.getOwner().equals(user)) {
-            throw new UnAuthorizedException("This user does not own this hotel with hotelID: " + hotelId);
+            throw new UnAuthorizedException("This getCurrentUser does not own this hotel with hotelID: " + hotelId);
         }
 
         Room room = modelMapper.map(roomDto, Room.class);
@@ -77,14 +79,10 @@ public class RoomServiceImpl implements RoomService {
         Room room = roomRepository.findById(roomId).orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: " + roomId));
 
         if (!room.getHotel().getOwner().equals(user)) {
-            throw new UnAuthorizedException("This user does not own this hotel with hotelID: " + room.getHotel().getId());
+            throw new UnAuthorizedException("This getCurrentUser does not own this hotel with hotelID: " + room.getHotel().getId());
         }
 
         inventoryService.deleteAllInventories(room);
         roomRepository.deleteById(roomId);
-    }
-
-    private User getCurrentUser() {
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }
