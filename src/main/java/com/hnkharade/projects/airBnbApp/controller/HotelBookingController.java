@@ -5,6 +5,7 @@ import com.hnkharade.projects.airBnbApp.dto.BookingRequest;
 import com.hnkharade.projects.airBnbApp.dto.GuestDto;
 import com.hnkharade.projects.airBnbApp.service.BookingService;
 import lombok.RequiredArgsConstructor;
+import org.apache.catalina.connector.Response;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,6 +29,24 @@ public class HotelBookingController {
         return ResponseEntity.ok(bookingService.addGuests(bookingId, guestDtoList));
     }
 
+    @GetMapping("/{bookingId}/guests")
+    public ResponseEntity<List<GuestDto>> getAllGuestsByBookingId(@PathVariable Long bookingId) {
+        List<GuestDto> guests = bookingService.getAllGuestsByBookingId(bookingId);
+        return ResponseEntity.ok(guests);
+    }
+
+    @PutMapping("/{bookingId}/updateGuest/{guestId}")
+    public ResponseEntity<Void> updateGuest(@PathVariable Long bookingId, @PathVariable Long guestId, @RequestBody GuestDto guestDto) {
+        bookingService.updateGuest(bookingId, guestId, guestDto);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{bookingId}/deleteGuest/{guestId}")
+    public ResponseEntity<Void> deleteGuestByBookingId(@PathVariable Long bookingId, @PathVariable Long guestId) {
+        bookingService.deleteGuestByBookingId(bookingId, guestId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{bookingId}/payments")
     public ResponseEntity<Map<String, String>> initiatePayment(@PathVariable Long bookingId) {
         String sessionUrl = bookingService.initiatePayments(bookingId);
@@ -36,7 +55,7 @@ public class HotelBookingController {
 
     @PostMapping("/{bookingId}/cancel")
     public ResponseEntity<Void> cancelBooking(@PathVariable Long bookingId) {
-        bookingService.cancelBookig(bookingId);
+        bookingService.cancelBooking(bookingId);
         return ResponseEntity.noContent().build();
     }
 

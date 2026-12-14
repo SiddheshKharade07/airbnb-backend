@@ -3,6 +3,7 @@ package com.hnkharade.projects.airBnbApp.service.impl;
 import com.hnkharade.projects.airBnbApp.dto.BookingDto;
 import com.hnkharade.projects.airBnbApp.dto.BookingRequest;
 import com.hnkharade.projects.airBnbApp.dto.GuestDto;
+import com.hnkharade.projects.airBnbApp.dto.HotelReportDto;
 import com.hnkharade.projects.airBnbApp.entity.*;
 import com.hnkharade.projects.airBnbApp.entity.enums.BookingStatus;
 import com.hnkharade.projects.airBnbApp.exception.ResourceNotFoundException;
@@ -24,10 +25,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.hnkharade.projects.airBnbApp.util.AppUtils.getCurrentUser;
 
@@ -167,7 +172,7 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public void cancelBookig(Long bookingId) {
+    public void cancelBooking(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Booking not found with ID: " + bookingId));
         User user = getCurrentUser();
 
@@ -219,6 +224,107 @@ public class BookingServiceImpl implements BookingService {
         return bookings.stream()
                 .map(booking -> modelMapper.map(booking, BookingDto.class))
                 .toList();
+    }
+
+    @Override
+    public HotelReportDto getHotelReport(Long hotelId, LocalDate startDate, LocalDate endDate) {
+        Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: " + hotelId));
+        User user = getCurrentUser();
+        log.info("Generating report for Hotel with ID: {}", hotel);
+
+        if (!hotel.getOwner().equals(user)) {
+            throw new UnAuthorizedException("Yor are not owner of this hotel with ID: " + hotelId);
+        }
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
+
+        List<Booking> bookings = bookingRepository.findByHotelAndCreatedAtBetween(hotel, startDateTime, endDateTime);
+
+        Long totalConfirmedBookings = bookings.stream()
+                .filter(booking -> booking.getBookingStatus() == BookingStatus.CONFIRMED)
+                .count();
+
+        BigDecimal totalRevenueOfConfirmedBookings = bookings.stream()
+                .filter(booking -> booking.getBookingStatus() == BookingStatus.CONFIRMED)
+                .map(Booking::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal avgRevenue = totalConfirmedBookings == 0 ? BigDecimal.ZERO :
+                totalRevenueOfConfirmedBookings.divide(BigDecimal.valueOf(totalConfirmedBookings), RoundingMode.HALF_UP);
+
+        return new HotelReportDto(totalConfirmedBookings, totalRevenueOfConfirmedBookings, avgRevenue);
+    }
+
+    @Override
+    public List<BookingDto> getMyBookings() {
+        User user = getCurrentUser();
+        List<Booking> bookings = bookingRepository.findByUser(user);
+
+        return bookings.stream()
+                .map(booking -> modelMapper.map(booking, BookingDto.class))
+                .toList();
+    }
+
+    @Override
+    public List<GuestDto> getAllGuestsByBookingId(Long bookingId) {
+        User user = getCurrentUser();
+        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Booking not found with ID: " + bookingId));
+
+        if(!booking.getUser().equals(user)) {
+            throw new UnAuthorizedException("Booking does not belong to you with ID: " + bookingId);
+        }
+
+        Set<Guest> guests = booking.getGuests();
+        return guests.stream()
+                .map(guest -> modelMapper.map(guest, GuestDto.class))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void updateGuest(Long bookingId, Long guestId, GuestDto guestDto) {
+        User user = getCurrentUser();
+        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Booking not found with ID: " + bookingId));
+
+        if(!booking.getUser().equals(user)) {
+            throw new UnAuthorizedException("Booking does not belong to you with ID: " + bookingId);
+        }
+
+        Set<Guest> guests = booking.getGuests();
+
+        Guest guest = guests.stream()
+                .filter(el -> el.getId().equals(guestId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Guest not found with ID: " + guestId
+                ));
+
+        modelMapper.map(guestDto, guest);
+        guest.setId(guestId);
+        guest.setUser(user);
+        bookingRepository.save(booking);
+    }
+
+    @Override
+    public void deleteGuestByBookingId(Long bookingId, Long guestId) {
+        User user = getCurrentUser();
+        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Booking not found with ID: " + bookingId));
+
+        if(!booking.getUser().equals(user)) {
+            throw new UnAuthorizedException("Booking does not belong to you with ID: " + bookingId);
+        }
+
+        Set<Guest> guests = booking.getGuests();
+
+        Guest guest = guests.stream()
+                .filter(el -> el.getId().equals(guestId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Guest not found with ID: " + guestId
+                ));
+        booking.getGuests().remove(guest);
+        bookingRepository.save(booking);
     }
 
     public boolean hasBookingExpired(Booking booking) {
